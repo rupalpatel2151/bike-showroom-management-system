@@ -1,0 +1,59 @@
+{% extends 'base.html' %}
+{% block title %}Sales{% endblock %}
+{% block page_title %}Sales Management{% endblock %}
+{% block content %}
+<div class="page-header d-flex justify-content-between align-items-center">
+    <h2><i class="fas fa-shopping-cart me-2 text-danger"></i>Sales</h2>
+    <a href="{% url 'sale_add' %}" class="btn btn-primary"><i class="fas fa-plus me-2"></i>New Sale</a>
+</div>
+<div class="card">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <span>All Sales ({{ sales.count }})</span>
+        <form class="d-flex search-box" method="get">
+            <input type="text" name="q" value="{{ q }}" class="form-control form-control-sm me-2" placeholder="Bill#, customer, bike...">
+            <button class="btn btn-sm btn-outline-secondary">Search</button>
+        </form>
+    </div>
+    <div class="card-body p-0">
+        <table class="table table-hover mb-0">
+            <thead>
+                <tr><th>Bill #</th><th>Customer</th><th>Bike</th><th>Qty</th><th>Revenue</th><th>Cost</th><th>Profit</th><th>Method</th><th>Status</th><th>Date</th><th></th></tr>
+            </thead>
+            <tbody>
+            {% for sale in sales %}
+            <tr>
+                <td><a href="{% url 'sale_detail' sale.pk %}" class="fw-bold text-danger">{{ sale.bill_number }}</a></td>
+                <td>{{ sale.customer.name }}</td>
+                <td>{{ sale.bike.name }}</td>
+                <td>{{ sale.quantity }}</td>
+                <td>₹{{ sale.total_amount|floatformat:0 }}</td>
+                <td class="text-muted">₹{{ sale.purchase_price_at_sale|floatformat:0 }}</td>
+                <td>
+                    {% if sale.profit > 0 %}
+                        <span class="badge badge-available">+₹{{ sale.profit|floatformat:0 }}</span>
+                    {% elif sale.profit < 0 %}
+                        <span class="badge badge-out">₹{{ sale.profit|floatformat:0 }}</span>
+                    {% else %}
+                        <span class="badge bg-secondary">₹0</span>
+                    {% endif %}
+                </td>
+                <td>{{ sale.get_payment_method_display }}</td>
+                <td>
+                    {% if sale.payment_status == 'paid' %}<span class="badge badge-available">Paid</span>
+                    {% elif sale.payment_status == 'partial' %}<span class="badge bg-warning text-dark">Partial</span>
+                    {% else %}<span class="badge badge-out">Pending</span>{% endif %}
+                </td>
+                <td>{{ sale.sale_date|date:"d M Y" }}</td>
+                <td>
+                    <a href="{% url 'sale_bill' sale.pk %}" class="btn btn-sm btn-outline-success me-1" title="Bill"><i class="fas fa-file-invoice"></i></a>
+                    <a href="{% url 'sale_delete' sale.pk %}" class="btn btn-sm btn-outline-danger" title="Delete"><i class="fas fa-trash"></i></a>
+                </td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="11" class="text-center text-muted py-4"><i class="fas fa-shopping-cart fa-2x mb-2 d-block"></i>No sales found</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

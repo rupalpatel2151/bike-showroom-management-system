@@ -1,0 +1,163 @@
+{% extends 'base.html' %}
+{% block title %}{{ title }}{% endblock %}
+{% block page_title %}{{ title }}{% endblock %}
+{% block content %}
+<div class="page-header d-flex justify-content-between">
+    <h2>{{ title }}</h2>
+    <a href="{% url 'sale_list' %}" class="btn btn-outline-secondary"><i class="fas fa-arrow-left me-1"></i>Back</a>
+</div>
+<div class="row g-3">
+    <div class="col-md-8">
+        <div class="card p-4">
+            <form method="post" id="saleForm">
+                {% csrf_token %}
+                {% if form.non_field_errors %}
+                <div class="alert alert-danger">{{ form.non_field_errors }}</div>
+                {% endif %}
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label class="form-label">Customer *</label>
+                        {{ form.customer }}
+                        <a href="{% url 'customer_add' %}" class="small text-danger" target="_blank">
+                            <i class="fas fa-plus me-1"></i>Add new customer
+                        </a>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label">Bike *</label>
+                        {{ form.bike }}
+                        {% if form.bike.errors %}<small class="text-danger">{{ form.bike.errors.0 }}</small>{% endif %}
+                        <small class="text-muted d-block" id="stockInfo"></small>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label">Quantity</label>
+                        {{ form.quantity }}
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label">Unit Selling Price (₹)</label>
+                        {{ form.unit_price }}
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label">Discount (₹)</label>
+                        {{ form.discount }}
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label">Payment Method</label>
+                        {{ form.payment_method }}
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label">Payment Status</label>
+                        {{ form.payment_status }}
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label">Amount Paid (₹)</label>
+                        {{ form.amount_paid }}
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label">Notes</label>
+                        {{ form.notes }}
+                    </div>
+                </div>
+                <div class="mt-4 d-flex gap-2">
+                    <button type="submit" class="btn btn-primary px-4">
+                        <i class="fas fa-check me-2"></i>Confirm Sale
+                    </button>
+                    <a href="{% url 'sale_list' %}" class="btn btn-outline-secondary">Cancel</a>
+                </div>
+            </form>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <!-- Sale Summary -->
+        <div class="card p-3 mb-3">
+            <h6 class="fw-bold mb-3"><i class="fas fa-receipt me-2 text-danger"></i>Sale Summary</h6>
+            <table class="table table-sm mb-0">
+                <tr><td class="text-muted">Unit Selling Price</td><td class="fw-bold" id="sumPrice">₹0</td></tr>
+                <tr><td class="text-muted">Quantity</td><td class="fw-bold" id="sumQty">1</td></tr>
+                <tr><td class="text-muted">Discount</td><td class="fw-bold text-success" id="sumDiscount">₹0</td></tr>
+                <tr class="border-top"><td class="fw-bold">Total Revenue</td><td class="fw-bold text-danger fs-6" id="sumTotal">₹0</td></tr>
+            </table>
+        </div>
+        <!-- Profit Preview -->
+        <div class="card p-3" id="profitCard">
+            <h6 class="fw-bold mb-3"><i class="fas fa-chart-line me-2 text-success"></i>Profit Preview</h6>
+            <table class="table table-sm mb-0">
+                <tr><td class="text-muted">Cost Price (unit)</td><td id="sumCost" class="fw-bold">₹0</td></tr>
+                <tr><td class="text-muted">Total Cost</td><td id="sumTotalCost" class="fw-bold">₹0</td></tr>
+                <tr class="border-top">
+                    <td class="fw-bold">Est. Profit</td>
+                    <td class="fw-bold fs-6" id="sumProfit">₹0</td>
+                </tr>
+            </table>
+            <div class="mt-2 p-2 rounded text-center" id="profitBadge" style="background:#d1fae5;">
+                <span class="fw-bold text-success" id="profitText">Select a bike to see profit</span>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+{% block extra_js %}
+<script>
+let bikeCostPrice = 0;
+
+function updateSummary() {
+    const price = parseFloat(document.getElementById('id_unit_price').value) || 0;
+    const qty = parseInt(document.getElementById('id_quantity').value) || 1;
+    const discount = parseFloat(document.getElementById('id_discount').value) || 0;
+    const total = (price * qty) - discount;
+    const totalCost = bikeCostPrice * qty;
+    const profit = total - totalCost;
+
+    document.getElementById('sumPrice').textContent = '₹' + price.toLocaleString('en-IN');
+    document.getElementById('sumQty').textContent = qty;
+    document.getElementById('sumDiscount').textContent = '₹' + discount.toLocaleString('en-IN');
+    document.getElementById('sumTotal').textContent = '₹' + total.toLocaleString('en-IN');
+    document.getElementById('id_amount_paid').value = total.toFixed(2);
+
+    // Profit preview
+    document.getElementById('sumCost').textContent = '₹' + bikeCostPrice.toLocaleString('en-IN');
+    document.getElementById('sumTotalCost').textContent = '₹' + totalCost.toLocaleString('en-IN');
+    document.getElementById('sumProfit').textContent = '₹' + profit.toLocaleString('en-IN');
+
+    const badge = document.getElementById('profitBadge');
+    const text = document.getElementById('profitText');
+    const profitEl = document.getElementById('sumProfit');
+
+    if (bikeCostPrice > 0) {
+        if (profit > 0) {
+            badge.style.background = '#d1fae5';
+            text.className = 'fw-bold text-success';
+            text.textContent = 'Profitable Sale 📈';
+            profitEl.className = 'fw-bold fs-6 text-success';
+        } else if (profit === 0) {
+            badge.style.background = '#fef3c7';
+            text.className = 'fw-bold text-warning';
+            text.textContent = 'Break-even Sale';
+            profitEl.className = 'fw-bold fs-6 text-warning';
+        } else {
+            badge.style.background = '#fee2e2';
+            text.className = 'fw-bold text-danger';
+            text.textContent = 'Loss Sale 📉';
+            profitEl.className = 'fw-bold fs-6 text-danger';
+        }
+    }
+}
+
+document.getElementById('id_bike').addEventListener('change', function() {
+    const bikeId = this.value;
+    if (!bikeId) return;
+    fetch(`/api/bike/${bikeId}/price/`)
+        .then(r => r.json())
+        .then(data => {
+            document.getElementById('id_unit_price').value = data.price;
+            bikeCostPrice = parseFloat(data.purchase_price) || 0;
+            document.getElementById('stockInfo').textContent =
+                `Stock: ${data.stock} available | Cost: ₹${parseFloat(data.purchase_price).toLocaleString('en-IN')} | Margin: ${data.margin_percent}%`;
+            updateSummary();
+        });
+});
+
+['id_unit_price', 'id_quantity', 'id_discount'].forEach(id => {
+    document.getElementById(id).addEventListener('input', updateSummary);
+});
+</script>
+{% endblock %}

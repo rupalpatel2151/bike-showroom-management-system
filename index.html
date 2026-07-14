@@ -1,0 +1,292 @@
+{% extends 'base.html' %}
+{% block title %}Reports{% endblock %}
+{% block page_title %}Reports & Analytics{% endblock %}
+{% block content %}
+
+<!-- Year Filter -->
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h2 class="mb-0"><i class="fas fa-chart-bar me-2 text-danger"></i>Reports</h2>
+    <form class="d-flex align-items-center gap-2" method="get">
+        <label class="fw-semibold mb-0">Year:</label>
+        <select name="year" class="form-select form-select-sm" style="width:auto;" onchange="this.form.submit()">
+            {% for yr in year_list %}
+            <option value="{{ yr }}" {% if yr == current_year %}selected{% endif %}>{{ yr }}</option>
+            {% endfor %}
+        </select>
+    </form>
+</div>
+
+<!-- KPI Cards -->
+<div class="row g-3 mb-4">
+    <div class="col-xl-3 col-sm-6">
+        <div class="stat-card d-flex align-items-center gap-3">
+            <div class="stat-icon" style="background:#fee2e2;color:#e63946;"><i class="fas fa-rupee-sign"></i></div>
+            <div>
+                <div style="font-size:1.5rem;font-weight:800;">₹{{ total_revenue|floatformat:0 }}</div>
+                <div class="text-muted small">Total Revenue</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-xl-3 col-sm-6">
+        <div class="stat-card d-flex align-items-center gap-3">
+            <div class="stat-icon" style="background:{% if total_profit >= 0 %}#d1fae5{% else %}#fee2e2{% endif %};color:{% if total_profit >= 0 %}#065f46{% else %}#991b1b{% endif %};">
+                <i class="fas fa-chart-line"></i>
+            </div>
+            <div>
+                <div style="font-size:1.5rem;font-weight:800;color:{% if total_profit >= 0 %}#065f46{% else %}#991b1b{% endif %};">
+                    ₹{{ total_profit|floatformat:0 }}
+                </div>
+                <div class="text-muted small">Total Profit</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-xl-3 col-sm-6">
+        <div class="stat-card d-flex align-items-center gap-3">
+            <div class="stat-icon" style="background:#dbeafe;color:#1d4ed8;"><i class="fas fa-shopping-cart"></i></div>
+            <div>
+                <div style="font-size:1.5rem;font-weight:800;">{{ total_sales_count }}</div>
+                <div class="text-muted small">Total Sales</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-xl-3 col-sm-6">
+        <div class="stat-card d-flex align-items-center gap-3">
+            <div class="stat-icon" style="background:#fef3c7;color:#d97706;"><i class="fas fa-motorcycle"></i></div>
+            <div>
+                <div style="font-size:1.5rem;font-weight:800;">{{ total_bikes_in_stock }}</div>
+                <div class="text-muted small">Bikes in Stock</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Secondary KPIs -->
+<div class="row g-3 mb-4">
+    <div class="col-md-3">
+        <div class="stat-card border-start border-4 border-success">
+            <div class="text-muted small">This Month Revenue</div>
+            <div class="fw-bold fs-5">₹{{ this_month_revenue|floatformat:0 }}</div>
+            <div class="text-muted small">{{ this_month_count }} sale(s)</div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="stat-card border-start border-4 {% if this_month_profit >= 0 %}border-success{% else %}border-danger{% endif %}">
+            <div class="text-muted small">This Month Profit</div>
+            <div class="fw-bold fs-5 {% if this_month_profit >= 0 %}text-success{% else %}text-danger{% endif %}">
+                ₹{{ this_month_profit|floatformat:0 }}
+            </div>
+            <div class="text-muted small">{% if this_month_profit >= 0 %}📈 Profit{% else %}📉 Loss{% endif %}</div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="stat-card border-start border-4 border-primary">
+            <div class="text-muted small">Avg Profit / Sale</div>
+            <div class="fw-bold fs-5">₹{{ avg_profit_per_sale|floatformat:0 }}</div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="stat-card border-start border-4 border-warning">
+            <div class="text-muted small">Profit vs Loss Sales</div>
+            <div class="fw-bold fs-6">
+                <span class="text-success">{{ profitable_count }} profitable</span> /
+                <span class="text-danger">{{ loss_count }} loss</span>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Charts -->
+<div class="row g-3 mb-4">
+    <div class="col-xl-8">
+        <div class="card">
+            <div class="card-header"><i class="fas fa-chart-bar me-2 text-danger"></i>Monthly Revenue & Profit — {{ current_year }}</div>
+            <div class="card-body"><canvas id="monthlyChart" height="100"></canvas></div>
+        </div>
+    </div>
+    <div class="col-xl-4">
+        <div class="card">
+            <div class="card-header"><i class="fas fa-chart-pie me-2 text-danger"></i>Payment Methods</div>
+            <div class="card-body"><canvas id="paymentChart" height="200"></canvas></div>
+        </div>
+    </div>
+</div>
+
+<!-- Monthly Breakdown Table -->
+<div class="card mb-4">
+    <div class="card-header"><i class="fas fa-table me-2 text-danger"></i>Monthly Breakdown — {{ current_year }}</div>
+    <div class="card-body p-0">
+        <table class="table mb-0">
+            <thead><tr><th>Month</th><th>Sales</th><th>Revenue</th><th>Cost</th><th>Profit / Loss</th><th>Status</th></tr></thead>
+            <tbody>
+            {% for m in monthly_breakdown %}
+            <tr {% if m.is_loss %}class="table-danger"{% elif m.profit > 0 %}class="table-success bg-opacity-25"{% endif %}>
+                <td class="fw-semibold">{{ m.month }}</td>
+                <td>{% if m.count %}{{ m.count }}{% else %}-{% endif %}</td>
+                <td>{% if m.revenue > 0 %}₹{{ m.revenue|floatformat:0 }}{% else %}-{% endif %}</td>
+                <td class="text-muted">{% if m.cost > 0 %}₹{{ m.cost|floatformat:0 }}{% else %}-{% endif %}</td>
+                <td>
+                    {% if m.profit > 0 %}
+                        <span class="text-success fw-bold">+₹{{ m.profit|floatformat:0 }} 📈</span>
+                    {% elif m.profit < 0 %}
+                        <span class="text-danger fw-bold">₹{{ m.profit|floatformat:0 }} 📉</span>
+                    {% else %}
+                        <span class="text-muted">-</span>
+                    {% endif %}
+                </td>
+                <td>
+                    {% if m.profit > 0 %}<span class="badge badge-available">Profit</span>
+                    {% elif m.profit < 0 %}<span class="badge badge-out">Loss</span>
+                    {% elif m.count > 0 %}<span class="badge bg-secondary">Break-even</span>
+                    {% else %}<span class="text-muted small">No sales</span>{% endif %}
+                </td>
+            </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Yearly Summary -->
+{% if yearly_summary|length > 1 %}
+<div class="card mb-4">
+    <div class="card-header"><i class="fas fa-calendar me-2 text-danger"></i>Year-on-Year Summary</div>
+    <div class="card-body p-0">
+        <table class="table mb-0">
+            <thead><tr><th>Year</th><th>Sales</th><th>Revenue</th><th>Profit</th></tr></thead>
+            <tbody>
+            {% for yr in yearly_summary %}
+            <tr>
+                <td class="fw-bold">{{ yr.year }}</td>
+                <td>{{ yr.count }}</td>
+                <td>₹{{ yr.revenue|floatformat:0 }}</td>
+                <td class="{% if yr.profit >= 0 %}text-success{% else %}text-danger{% endif %} fw-bold">
+                    ₹{{ yr.profit|floatformat:0 }}
+                </td>
+            </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endif %}
+
+<!-- Top Bikes & Customers -->
+<div class="row g-3">
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header"><i class="fas fa-trophy me-2 text-warning"></i>Top Selling Bikes</div>
+            <div class="card-body p-0">
+                <table class="table mb-0">
+                    <thead><tr><th>Bike</th><th>Units</th><th>Revenue</th><th>Profit</th></tr></thead>
+                    <tbody>
+                    {% for b in top_bikes %}
+                    <tr>
+                        <td class="fw-semibold">{{ b.bike__company }} {{ b.bike__name }}</td>
+                        <td><span class="badge bg-light text-dark border">{{ b.total_sold }}</span></td>
+                        <td>₹{{ b.total_revenue|floatformat:0 }}</td>
+                        <td class="{% if b.total_profit >= 0 %}text-success{% else %}text-danger{% endif %} fw-bold">
+                            ₹{{ b.total_profit|floatformat:0 }}
+                        </td>
+                    </tr>
+                    {% empty %}<tr><td colspan="4" class="text-muted text-center py-3">No data yet</td></tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header"><i class="fas fa-star me-2 text-warning"></i>Top Customers</div>
+            <div class="card-body p-0">
+                <table class="table mb-0">
+                    <thead><tr><th>Customer</th><th>Purchases</th><th>Total Spent</th></tr></thead>
+                    <tbody>
+                    {% for c in top_customers %}
+                    <tr>
+                        <td>
+                            <div class="fw-semibold">{{ c.customer__name }}</div>
+                            <div class="text-muted small">{{ c.customer__phone }}</div>
+                        </td>
+                        <td><span class="badge bg-light text-dark border">{{ c.total_purchases }}</span></td>
+                        <td>₹{{ c.total_spent|floatformat:0 }}</td>
+                    </tr>
+                    {% empty %}<tr><td colspan="3" class="text-muted text-center py-3">No data yet</td></tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+const months  = [{% for m in monthly_breakdown %}'{{ m.month_short }}',{% endfor %}];
+const revenues= [{% for m in monthly_breakdown %}{{ m.revenue }},{% endfor %}];
+const profits = [{% for m in monthly_breakdown %}{{ m.profit }},{% endfor %}];
+const costs   = [{% for m in monthly_breakdown %}{{ m.cost }},{% endfor %}];
+
+new Chart(document.getElementById('monthlyChart'), {
+    data: {
+        labels: months,
+        datasets: [
+            {
+                type: 'bar',
+                label: 'Revenue (₹)',
+                data: revenues,
+                backgroundColor: 'rgba(230,57,70,0.15)',
+                borderColor: '#e63946',
+                borderWidth: 2,
+                borderRadius: 6,
+                yAxisID: 'y',
+            },
+            {
+                type: 'bar',
+                label: 'Cost (₹)',
+                data: costs,
+                backgroundColor: 'rgba(107,114,128,0.15)',
+                borderColor: '#6b7280',
+                borderWidth: 2,
+                borderRadius: 6,
+                yAxisID: 'y',
+            },
+            {
+                type: 'line',
+                label: 'Profit/Loss (₹)',
+                data: profits,
+                borderColor: '#2d6a4f',
+                backgroundColor: 'rgba(45,106,79,0.08)',
+                borderWidth: 2.5,
+                fill: true,
+                pointRadius: 5,
+                pointBackgroundColor: profits.map(v => v >= 0 ? '#2d6a4f' : '#e63946'),
+                yAxisID: 'y',
+            }
+        ]
+    },
+    options: {
+        responsive: true,
+        plugins: { legend: { position: 'top' } },
+        scales: {
+            y: { beginAtZero: true, grid: { color: '#f0f2f5' } },
+            x: { grid: { display: false } }
+        }
+    }
+});
+
+const payMethods = [{% for p in payment_breakdown %}'{{ p.payment_method|title }}',{% endfor %}];
+const payCounts  = [{% for p in payment_breakdown %}{{ p.count }},{% endfor %}];
+if (payMethods.length) {
+    new Chart(document.getElementById('paymentChart'), {
+        type: 'doughnut',
+        data: {
+            labels: payMethods,
+            datasets: [{ data: payCounts, backgroundColor: ['#e63946','#1a1a2e','#ffd60a','#2d6a4f','#457b9d'], borderWidth: 0 }]
+        },
+        options: { responsive: true, plugins: { legend: { position: 'bottom' } } }
+    });
+}
+</script>
+{% endblock %}

@@ -1,0 +1,215 @@
+{% extends 'base.html' %}
+{% block title %}Dashboard{% endblock %}
+{% block page_title %}Dashboard{% endblock %}
+{% block content %}
+<!-- Stats Row -->
+<div class="row g-3 mb-4">
+    <div class="col-xl-3 col-sm-6">
+        <div class="stat-card d-flex align-items-center gap-3">
+            <div class="stat-icon" style="background:#fee2e2;color:#e63946;"><i class="fas fa-motorcycle"></i></div>
+            <div>
+                <div style="font-size:1.8rem;font-weight:800;color:#1a1a2e;">{{ total_bikes }}</div>
+                <div class="text-muted small">Total Bikes</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-xl-3 col-sm-6">
+        <div class="stat-card d-flex align-items-center gap-3">
+            <div class="stat-icon" style="background:#dbeafe;color:#1d4ed8;"><i class="fas fa-users"></i></div>
+            <div>
+                <div style="font-size:1.8rem;font-weight:800;color:#1a1a2e;">{{ total_customers }}</div>
+                <div class="text-muted small">Customers</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-xl-3 col-sm-6">
+        <div class="stat-card d-flex align-items-center gap-3">
+            <div class="stat-icon" style="background:#d1fae5;color:#065f46;"><i class="fas fa-rupee-sign"></i></div>
+            <div>
+                <div style="font-size:1.8rem;font-weight:800;color:#1a1a2e;">₹{{ total_revenue|floatformat:0 }}</div>
+                <div class="text-muted small">Total Revenue</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-xl-3 col-sm-6">
+        <div class="stat-card d-flex align-items-center gap-3">
+            <div class="stat-icon" style="background:{% if total_profit >= 0 %}#d1fae5{% else %}#fee2e2{% endif %};color:{% if total_profit >= 0 %}#065f46{% else %}#991b1b{% endif %};">
+                <i class="fas fa-chart-line"></i>
+            </div>
+            <div>
+                <div style="font-size:1.8rem;font-weight:800;color:{% if total_profit >= 0 %}#065f46{% else %}#991b1b{% endif %};">
+                    ₹{{ total_profit|floatformat:0 }}
+                </div>
+                <div class="text-muted small">Total Profit</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-xl-3 col-sm-6">
+        <div class="stat-card">
+            <div class="d-flex justify-content-between align-items-center">
+                <div>
+                    <div class="text-muted small mb-1">Total Sales</div>
+                    <div style="font-size:1.5rem;font-weight:700;">{{ total_sales }}</div>
+                </div>
+                <i class="fas fa-shopping-cart fa-2x text-muted opacity-25"></i>
+            </div>
+        </div>
+    </div>
+    <div class="col-xl-3 col-sm-6">
+        <div class="stat-card">
+            <div class="d-flex justify-content-between align-items-center">
+                <div>
+                    <div class="text-muted small mb-1">Available Bikes</div>
+                    <div style="font-size:1.5rem;font-weight:700;color:#065f46;">{{ available_bikes }}</div>
+                </div>
+                <span class="badge badge-available px-3 py-2">In Stock</span>
+            </div>
+        </div>
+    </div>
+    <div class="col-xl-3 col-sm-6">
+        <div class="stat-card">
+            <div class="d-flex justify-content-between align-items-center">
+                <div>
+                    <div class="text-muted small mb-1">Out of Stock</div>
+                    <div style="font-size:1.5rem;font-weight:700;color:#991b1b;">{{ out_of_stock }}</div>
+                </div>
+                <span class="badge badge-out px-3 py-2">Restock</span>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Revenue & Profit Chart -->
+<div class="row g-3 mb-4">
+    <div class="col-xl-8">
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <span><i class="fas fa-chart-bar me-2 text-danger"></i>Monthly Revenue & Profit</span>
+                <small class="text-muted">{{ monthly_data.0.month }} – {{ monthly_data|last }}</small>
+            </div>
+            <div class="card-body">
+                <canvas id="revenueChart" height="100"></canvas>
+            </div>
+        </div>
+    </div>
+    <div class="col-xl-4">
+        <div class="card h-100">
+            <div class="card-header"><i class="fas fa-bolt me-2 text-danger"></i>Quick Actions</div>
+            <div class="card-body d-flex flex-column gap-2">
+                <a href="{% url 'sale_add' %}" class="btn btn-primary"><i class="fas fa-plus me-2"></i>New Sale</a>
+                <a href="{% url 'bike_add' %}" class="btn btn-outline-primary"><i class="fas fa-motorcycle me-2"></i>Add Bike</a>
+                <a href="{% url 'customer_add' %}" class="btn btn-outline-secondary"><i class="fas fa-user-plus me-2"></i>Add Customer</a>
+                <a href="{% url 'reports' %}" class="btn btn-outline-secondary"><i class="fas fa-chart-bar me-2"></i>View Reports</a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Recent Tables -->
+<div class="row g-3">
+    <div class="col-xl-7">
+        <div class="card">
+            <div class="card-header d-flex justify-content-between">
+                <span><i class="fas fa-shopping-cart me-2 text-danger"></i>Recent Sales</span>
+                <a href="{% url 'sale_list' %}" class="btn btn-sm btn-outline-primary">View All</a>
+            </div>
+            <div class="card-body p-0">
+                <table class="table mb-0">
+                    <thead><tr><th>Bill #</th><th>Customer</th><th>Bike</th><th>Revenue</th><th>Profit</th><th>Status</th></tr></thead>
+                    <tbody>
+                    {% for sale in recent_sales %}
+                    <tr>
+                        <td><a href="{% url 'sale_detail' sale.pk %}" class="text-danger fw-bold">{{ sale.bill_number }}</a></td>
+                        <td>{{ sale.customer.name }}</td>
+                        <td>{{ sale.bike.name }}</td>
+                        <td>₹{{ sale.total_amount|floatformat:0 }}</td>
+                        <td class="{% if sale.profit >= 0 %}text-success{% else %}text-danger{% endif %} fw-bold">
+                            ₹{{ sale.profit|floatformat:0 }}
+                        </td>
+                        <td>
+                            {% if sale.payment_status == 'paid' %}<span class="badge badge-available">Paid</span>
+                            {% elif sale.payment_status == 'partial' %}<span class="badge bg-warning text-dark">Partial</span>
+                            {% else %}<span class="badge badge-out">Pending</span>{% endif %}
+                        </td>
+                    </tr>
+                    {% empty %}<tr><td colspan="6" class="text-center text-muted py-3">No sales yet</td></tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+    <div class="col-xl-5">
+        <div class="card">
+            <div class="card-header d-flex justify-content-between">
+                <span><i class="fas fa-users me-2 text-danger"></i>Recent Customers</span>
+                <a href="{% url 'customer_list' %}" class="btn btn-sm btn-outline-primary">View All</a>
+            </div>
+            <div class="card-body p-0">
+                <table class="table mb-0">
+                    <thead><tr><th>Name</th><th>Phone</th><th>City</th></tr></thead>
+                    <tbody>
+                    {% for c in recent_customers %}
+                    <tr>
+                        <td><a href="{% url 'customer_detail' c.pk %}" class="text-dark fw-semibold">{{ c.name }}</a></td>
+                        <td>{{ c.phone }}</td>
+                        <td>{{ c.city|default:'-' }}</td>
+                    </tr>
+                    {% empty %}<tr><td colspan="3" class="text-center text-muted py-3">No customers yet</td></tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+const labels = [{% for d in monthly_data %}'{{ d.month }}',{% endfor %}];
+const revenues = [{% for d in monthly_data %}{{ d.revenue }},{% endfor %}];
+const profits = [{% for d in monthly_data %}{{ d.profit }},{% endfor %}];
+
+new Chart(document.getElementById('revenueChart'), {
+    type: 'bar',
+    data: {
+        labels,
+        datasets: [
+            {
+                label: 'Revenue (₹)',
+                data: revenues,
+                backgroundColor: 'rgba(230,57,70,0.15)',
+                borderColor: '#e63946',
+                borderWidth: 2,
+                borderRadius: 6,
+                yAxisID: 'y',
+            },
+            {
+                label: 'Profit (₹)',
+                data: profits,
+                type: 'line',
+                borderColor: '#2d6a4f',
+                backgroundColor: 'rgba(45,106,79,0.1)',
+                borderWidth: 2,
+                fill: true,
+                pointRadius: 4,
+                pointBackgroundColor: profits.map(v => v >= 0 ? '#2d6a4f' : '#e63946'),
+                yAxisID: 'y',
+            }
+        ]
+    },
+    options: {
+        responsive: true,
+        plugins: { legend: { position: 'top' } },
+        scales: {
+            y: { beginAtZero: true, grid: { color: '#f0f2f5' } },
+            x: { grid: { display: false } }
+        }
+    }
+});
+</script>
+{% endblock %}

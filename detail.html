@@ -1,0 +1,90 @@
+{% extends 'base.html' %}
+{% block title %}Sale {{ sale.bill_number }}{% endblock %}
+{% block page_title %}Sale Detail{% endblock %}
+{% block content %}
+<div class="page-header d-flex justify-content-between">
+    <h2>{{ sale.bill_number }}</h2>
+    <div>
+        <a href="{% url 'sale_bill' sale.pk %}" class="btn btn-success me-2"><i class="fas fa-print me-1"></i>Print Bill</a>
+        <a href="{% url 'add_payment' sale.pk %}" class="btn btn-primary me-2"><i class="fas fa-rupee-sign me-1"></i>Add Payment</a>
+        <a href="{% url 'sale_list' %}" class="btn btn-outline-secondary"><i class="fas fa-arrow-left me-1"></i>Back</a>
+    </div>
+</div>
+<div class="row g-3">
+    <div class="col-md-5">
+        <div class="card p-3 mb-3">
+            <h6 class="fw-bold mb-3"><i class="fas fa-user me-2 text-danger"></i>Customer</h6>
+            <p class="fw-bold mb-1">{{ sale.customer.name }}</p>
+            <p class="text-muted mb-1"><i class="fas fa-phone me-2"></i>{{ sale.customer.phone }}</p>
+            <p class="text-muted mb-0"><i class="fas fa-map-marker-alt me-2"></i>{{ sale.customer.address }}</p>
+        </div>
+        <div class="card p-3 mb-3">
+            <h6 class="fw-bold mb-3"><i class="fas fa-motorcycle me-2 text-danger"></i>Bike</h6>
+            <p class="fw-bold mb-1">{{ sale.bike.company }} {{ sale.bike.name }}</p>
+            <p class="text-muted mb-1">Model: {{ sale.bike.model }}</p>
+            <p class="text-muted mb-0">Quantity Sold: {{ sale.quantity }}</p>
+        </div>
+        <!-- Profit/Loss card -->
+        <div class="card p-3 {% if sale.profit > 0 %}border-success{% elif sale.profit < 0 %}border-danger{% endif %}" style="border-width:2px!important;">
+            <h6 class="fw-bold mb-3"><i class="fas fa-chart-line me-2 {% if sale.profit >= 0 %}text-success{% else %}text-danger{% endif %}"></i>Profit & Loss</h6>
+            <table class="table table-sm mb-2">
+                <tr><td class="text-muted">Cost Price (unit)</td><td>₹{{ sale.purchase_price_at_sale|floatformat:2 }}</td></tr>
+                <tr><td class="text-muted">Total Cost</td><td>₹{% widthratio sale.purchase_price_at_sale 1 sale.quantity %}</td></tr>
+                <tr><td class="text-muted">Revenue</td><td>₹{{ sale.total_amount|floatformat:2 }}</td></tr>
+                <tr><td class="text-muted">Discount Given</td><td class="text-danger">- ₹{{ sale.discount|floatformat:2 }}</td></tr>
+            </table>
+            <div class="p-2 rounded text-center {% if sale.profit >= 0 %}bg-success{% else %}bg-danger{% endif %} bg-opacity-10">
+                <div class="fw-bold fs-5 {% if sale.profit >= 0 %}text-success{% else %}text-danger{% endif %}">
+                    {% if sale.profit >= 0 %}Profit{% else %}Loss{% endif %}: ₹{{ sale.profit|floatformat:2 }}
+                </div>
+                <small class="{% if sale.profit >= 0 %}text-success{% else %}text-danger{% endif %}">
+                    {% if sale.profit >= 0 %}📈 Profitable Sale{% else %}📉 Loss Sale{% endif %}
+                </small>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-7">
+        <div class="card p-3 mb-3">
+            <h6 class="fw-bold mb-3"><i class="fas fa-receipt me-2 text-danger"></i>Sale Details</h6>
+            <table class="table table-sm">
+                <tr><td class="text-muted">Bill Number</td><td class="fw-bold">{{ sale.bill_number }}</td></tr>
+                <tr><td class="text-muted">Sale Date</td><td>{{ sale.sale_date|date:"d M Y, H:i" }}</td></tr>
+                <tr><td class="text-muted">Unit Selling Price</td><td>₹{{ sale.unit_price|floatformat:2 }}</td></tr>
+                <tr><td class="text-muted">Quantity</td><td>{{ sale.quantity }}</td></tr>
+                <tr><td class="text-muted">Discount</td><td>₹{{ sale.discount|floatformat:2 }}</td></tr>
+                <tr class="border-top"><td class="fw-bold">Total Amount</td><td class="fw-bold text-danger fs-5">₹{{ sale.total_amount|floatformat:2 }}</td></tr>
+                <tr><td class="text-muted">Amount Paid</td><td class="text-success fw-bold">₹{{ sale.amount_paid|floatformat:2 }}</td></tr>
+                <tr><td class="text-muted">Balance Due</td><td class="{% if sale.balance_due > 0 %}text-danger{% else %}text-success{% endif %} fw-bold">₹{{ sale.balance_due|floatformat:2 }}</td></tr>
+                <tr><td class="text-muted">Payment Method</td><td>{{ sale.get_payment_method_display }}</td></tr>
+                <tr><td class="text-muted">Status</td>
+                    <td>{% if sale.payment_status == 'paid' %}<span class="badge badge-available">Paid</span>
+                    {% elif sale.payment_status == 'partial' %}<span class="badge bg-warning text-dark">Partial</span>
+                    {% else %}<span class="badge badge-out">Pending</span>{% endif %}</td>
+                </tr>
+                <tr><td class="text-muted">Sold By</td><td>{{ sale.sold_by.get_full_name|default:sale.sold_by.username|default:'-' }}</td></tr>
+            </table>
+            {% if sale.notes %}<p class="text-muted small border-top pt-2">Notes: {{ sale.notes }}</p>{% endif %}
+        </div>
+        <div class="card p-3">
+            <h6 class="fw-bold mb-3"><i class="fas fa-money-bill me-2 text-danger"></i>Payment History</h6>
+            {% if payments %}
+            <table class="table table-sm mb-0">
+                <thead><tr><th>Amount</th><th>Method</th><th>Ref</th><th>Date</th></tr></thead>
+                <tbody>
+                {% for p in payments %}
+                <tr>
+                    <td class="fw-bold">₹{{ p.amount|floatformat:2 }}</td>
+                    <td>{{ p.get_payment_method_display }}</td>
+                    <td>{{ p.reference_number|default:'-' }}</td>
+                    <td>{{ p.payment_date|date:"d M Y" }}</td>
+                </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+            {% else %}
+            <p class="text-muted small mb-0">No payment records yet.</p>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}
